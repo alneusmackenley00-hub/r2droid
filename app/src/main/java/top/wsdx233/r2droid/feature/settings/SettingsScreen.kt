@@ -83,6 +83,7 @@ import java.io.File
 private val appLanguageOptions = mapOf(
     "system" to R.string.settings_language_system,
     "en" to R.string.settings_language_english,
+    "fr" to R.string.settings_language_french,
     "zh" to R.string.settings_language_chinese,
     "ru" to R.string.settings_language_russian,
     "pt-BR" to R.string.settings_language_portuguese_brazil,

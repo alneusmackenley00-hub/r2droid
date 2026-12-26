@@ -7,7 +7,9 @@ import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 object AiSettingsManager {
     private const val TAG = "AiSettingsManager"
@@ -26,6 +28,10 @@ object AiSettingsManager {
 
     @Volatile
     private var globalPrompt: String? = null
+
+    /** Zafiro-compatible config locations. */
+    private const val ZAFIRO_MCP_CONFIG = "/storage/emulated/0/NECK/settings/tools/mcp/servers.json"
+    private const val ZAFIRO_SKILLS_DIR = "/storage/emulated/0/NECK/skills"
 
     private lateinit var prefs: SharedPreferences
     private lateinit var chatHistoryStore: AiChatHistoryStore
@@ -56,6 +62,7 @@ object AiSettingsManager {
         globalPrompt = loadGlobalPrompt()
         _mcpServersFlow.value = loadMcpServers()
         _skillsFlow.value = loadSkills()
+        importZafiroConfig()
         if (loadSessionsImmediately) {
             _sessionsFlow.value = loadSessions()
         }
@@ -330,6 +337,66 @@ object AiSettingsManager {
 
     fun deleteSkill(name: String) {
         saveSkills(_skillsFlow.value.filterNot { it.name == name })
+    }
+
+    /**
+     * Imports Zafiro-style config dropped on the device:
+     *  - /storage/emulated/0/NECK/settings/tools/mcp/servers.json  ({"servers":[{id,name,url}]})
+     *  - /storage/emulated/0/NECK/skills/<name>/SKILL.md
+     * Existing entries are kept; duplicates are matched by url (MCP) and name (skill).
+     */
+    fun importZafiroConfig(): Pair<Int, Int> {
+        if (!::prefs.isInitialized) return 0 to 0
+        var mcpImported = 0
+        var skillsImported = 0
+
+        runCatching {
+            val file = File(ZAFIRO_MCP_CONFIG)
+            if (!file.isFile) return@runCatching
+            val servers = JSONObject(file.readText(Charsets.UTF_8)).optJSONArray("servers")
+                ?: return@runCatching
+            val imported = (0 until servers.length()).mapNotNull { index ->
+                val entry = servers.optJSONObject(index) ?: return@mapNotNull null
+                val url = entry.optString("url").trim()
+                if (url.isBlank()) return@mapNotNull null
+                McpServerConfig(
+                    id = entry.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    name = entry.optString("name").ifBlank { url },
+                    url = url,
+                    enabled = entry.optBoolean("enabled", true)
+                )
+            }
+            if (imported.isNotEmpty()) {
+                val merged = (_mcpServersFlow.value + imported).distinctBy { it.url }
+                saveMcpServers(merged)
+                mcpImported = imported.size
+            }
+        }
+
+        runCatching {
+            val dir = File(ZAFIRO_SKILLS_DIR)
+            if (!dir.isDirectory) return@runCatching
+            val found = dir.listFiles().orEmpty()
+                .filter { it.isDirectory }
+                .mapNotNull { skillDir ->
+                    val markdown = File(skillDir, "SKILL.md").takeIf { it.isFile }
+                        ?: return@mapNotNull null
+                    val text = markdown.readText(Charsets.UTF_8)
+                    AiSkill(
+                        name = skillDir.name,
+                        description = Regex("(?m)^description:\\s*(.+)$")
+                            .find(text)?.groupValues?.get(1)?.trim().orEmpty(),
+                        instructions = text
+                    )
+                }
+            if (found.isNotEmpty()) {
+                val merged = (_skillsFlow.value + found).distinctBy { it.name }
+                saveSkills(merged)
+                skillsImported = found.size
+            }
+        }
+
+        return mcpImported to skillsImported
     }
 
     // endregion
