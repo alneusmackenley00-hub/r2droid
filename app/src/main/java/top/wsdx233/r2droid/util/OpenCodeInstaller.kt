@@ -32,7 +32,7 @@ object OpenCodeInstaller {
     private const val MARKER_NAME = "opencode.installed"
     private const val INSTALL_SCRIPT =
         "curl -fsSL https://opencode.ai/install | bash; " +
-            "command -v opencode >/dev/null 2>&1 || \"$HOME/.opencode/bin/opencode\" --version"
+            "command -v opencode >/dev/null 2>&1 || \"\$HOME/.opencode/bin/opencode\" --version"
 
     private val installMutex = Mutex()
 
