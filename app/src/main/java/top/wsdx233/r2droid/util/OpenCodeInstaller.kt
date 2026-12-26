@@ -92,10 +92,12 @@ object OpenCodeInstaller {
             term = "xterm-256color",
             extraBindPaths = emptySet()
         )
-        val process = ProcessBuilder(spec.command)
+        val builder = ProcessBuilder(spec.command)
             .directory(spec.workingDirectory)
             .redirectErrorStream(true)
-            .start()
+        // proot refuses to start without TMPDIR/PROOT_TMP_DIR: they come from the LaunchSpec.
+        spec.environment.forEach { (key, value) -> builder.environment()[key] = value }
+        val process = builder.start()
         val finished = process.waitFor(15, TimeUnit.MINUTES)
         val output = process.inputStream.bufferedReader().use { it.readText() }
         if (!finished) {
