@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import java.io.File
 
 object AiSettingsManager {
     private const val TAG = "AiSettingsManager"
@@ -19,6 +20,12 @@ object AiSettingsManager {
     private const val KEY_PROMPT_DISASM_POLISH = "prompt_disasm_polish"
     private const val KEY_MCP_SERVERS = "mcp_servers"
     private const val KEY_AI_SKILLS = "ai_skills"
+
+    /** Global agent prompt shared by every session, when the user dropped one on the device. */
+    private const val GLOBAL_PROMPT_PATH = "/storage/emulated/0/NECK/ARGENT.md"
+
+    @Volatile
+    private var globalPrompt: String? = null
 
     private lateinit var prefs: SharedPreferences
     private lateinit var chatHistoryStore: AiChatHistoryStore
@@ -33,6 +40,7 @@ object AiSettingsManager {
     private val _systemPromptFlow = MutableStateFlow(DEFAULT_SYSTEM_PROMPT)
     val systemPromptFlow = _systemPromptFlow.asStateFlow()
 
+
     private val _mcpServersFlow = MutableStateFlow<List<McpServerConfig>>(emptyList())
     val mcpServersFlow = _mcpServersFlow.asStateFlow()
 
@@ -44,7 +52,8 @@ object AiSettingsManager {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         chatHistoryStore = AiChatHistoryStore(context)
         _configFlow.value = loadConfig()
-        _systemPromptFlow.value = prefs.getString(KEY_SYSTEM_PROMPT, null) ?: DEFAULT_SYSTEM_PROMPT
+        _systemPromptFlow.value = prefs.getString(KEY_SYSTEM_PROMPT, null) ?: defaultSystemPrompt
+        globalPrompt = loadGlobalPrompt()
         _mcpServersFlow.value = loadMcpServers()
         _skillsFlow.value = loadSkills()
         if (loadSessionsImmediately) {
@@ -202,8 +211,28 @@ object AiSettingsManager {
 
     // endregion
 
+    /** /storage/emulated/0/NECK/ARGENT.md wins over the built-in prompt when it exists. */
+    private fun loadGlobalPrompt(): String? = runCatching {
+        File(GLOBAL_PROMPT_PATH).takeIf { it.isFile }
+            ?.readText(Charsets.UTF_8)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private val defaultSystemPrompt: String
+        get() = globalPrompt ?: loadGlobalPrompt() ?: DEFAULT_SYSTEM_PROMPT
+
+    fun reloadGlobalPrompt(): Boolean {
+        val loaded = loadGlobalPrompt()
+        globalPrompt = loaded
+        if (prefs.getString(KEY_SYSTEM_PROMPT, null).isNullOrBlank()) {
+            _systemPromptFlow.value = defaultSystemPrompt
+        }
+        return loaded != null
+    }
+
     var systemPrompt: String
-        get() = prefs.getString(KEY_SYSTEM_PROMPT, null) ?: DEFAULT_SYSTEM_PROMPT
+        get() = prefs.getString(KEY_SYSTEM_PROMPT, null) ?: defaultSystemPrompt
         set(value) {
             prefs.edit { putString(KEY_SYSTEM_PROMPT, value) }
             _systemPromptFlow.value = value

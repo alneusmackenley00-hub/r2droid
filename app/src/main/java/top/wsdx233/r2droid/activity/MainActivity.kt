@@ -181,7 +181,8 @@ enum class AppScreen {
     R2Flutter,
     PluginManager,
     ProotSetup,
-    AiChat
+    AiChat,
+    OpenCode
 }
 
 @Composable
@@ -414,6 +415,7 @@ fun MainAppNavigation(
                 onNavigateToR2Flutter = { currentScreen = AppScreen.R2Flutter },
                 onNavigateToPlugins = { currentScreen = AppScreen.PluginManager },
                 onNavigateToProotSetup = { currentScreen = AppScreen.ProotSetup },
+                onNavigateToOpenCode = { currentScreen = AppScreen.OpenCode },
                 onNavigateToAiChat = { currentScreen = AppScreen.AiChat },
                 onCustomStart = { command ->
                     val rawArgs = command.trim().removePrefix("r2 ").removePrefix("r2").trim()
@@ -492,6 +494,14 @@ fun MainAppNavigation(
             }
             PluginManagerScreen(
                 onBackClick = { currentScreen = AppScreen.Features }
+            )
+        }
+        AppScreen.OpenCode -> {
+            BackHandler {
+                currentScreen = AppScreen.Features
+            }
+            top.wsdx233.r2droid.feature.opencode.OpenCodeScreen(
+                onBack = { currentScreen = AppScreen.Features }
             )
         }
         AppScreen.AiChat -> {

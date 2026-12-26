@@ -36,7 +36,6 @@ private enum class PromptType { Agent, InstrExplain, DisasmPolish }
 @Composable
 fun AiPromptsScreen() {
     var editingType by remember { mutableStateOf<PromptType?>(null) }
-    var showInlinePrompts by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -50,26 +49,6 @@ fun AiPromptsScreen() {
             preview = AiSettingsManager.systemPrompt,
             onClick = { editingType = PromptType.Agent }
         )
-        Spacer(Modifier.height(12.dp))
-        TextButton(onClick = { showInlinePrompts = !showInlinePrompts }) {
-            Text(if (showInlinePrompts) "Hide Inline Prompts (2)" else "Show Inline Prompts (2)")
-        }
-        if (showInlinePrompts) {
-            Spacer(Modifier.height(4.dp))
-            PromptCard(
-                title = stringResource(R.string.ai_prompt_instr_title),
-                desc = stringResource(R.string.ai_prompt_instr_desc),
-                preview = AiSettingsManager.instrExplainPrompt,
-                onClick = { editingType = PromptType.InstrExplain }
-            )
-            Spacer(Modifier.height(8.dp))
-            PromptCard(
-                title = stringResource(R.string.ai_prompt_disasm_title),
-                desc = stringResource(R.string.ai_prompt_disasm_desc),
-                preview = AiSettingsManager.disasmPolishPrompt,
-                onClick = { editingType = PromptType.DisasmPolish }
-            )
-        }
     }
 
     editingType?.let { type ->

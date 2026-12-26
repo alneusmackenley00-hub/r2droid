@@ -153,7 +153,22 @@
         <service
             android:name="top.wsdx233.r2droid.service.KeepAliveService"
             android:foregroundServiceType="dataSync"
+            android:stopWithTask="false"
+            android:directBootAware="true"
             android:exported="false" />
+
+        <!-- Restarts the keep-alive service after a reboot or vendor quick boot. -->
+        <receiver
+            android:name="top.wsdx233.r2droid.service.BootReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

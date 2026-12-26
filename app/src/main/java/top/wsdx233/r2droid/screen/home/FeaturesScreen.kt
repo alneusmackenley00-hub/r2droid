@@ -67,6 +67,7 @@ fun FeaturesScreen(
     onNavigateToPlugins: () -> Unit = {},
     onNavigateToAiChat: () -> Unit = {},
     onNavigateToProotSetup: () -> Unit = {},
+    onNavigateToOpenCode: () -> Unit = {},
     onCustomStart: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -151,25 +152,13 @@ fun FeaturesScreen(
                 onClick = onNavigateToAiChat
             )
 
+            // OpenCode ships with its own terminal UI: install it once, then launch it.
             FeatureCard(
-                title = "OpenCode Terminal",
-                description = "Launch the OpenCode AI coding agent in the embedded terminal",
+                title = "OpenCode",
+                description = "Download OpenCode from GitHub and launch its full terminal interface",
                 icon = Icons.Default.Code,
                 iconTint = Color(0xFF26A69A),
-                onClick = { TerminalLauncher.start(context, startupCommand = "opencode") }
-            )
-
-            FeatureCard(
-                title = "Install OpenCode",
-                description = "https://opencode.ai/install — runs: curl -fsSL https://opencode.ai/install | bash",
-                icon = Icons.Default.Terminal,
-                iconTint = Color(0xFF00897B),
-                onClick = {
-                    TerminalLauncher.start(
-                        context,
-                        startupCommand = "curl -fsSL https://opencode.ai/install | bash"
-                    )
-                }
+                onClick = onNavigateToOpenCode
             )
 
             // Installs the Ubuntu (proot) rootfs downloaded from GitHub — same idea as the
