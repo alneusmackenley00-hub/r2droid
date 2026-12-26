@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!--
+        Monochrome notification/live-activity icon.
+        Keep only the foreground >_ glyph so monochrome renderers do not turn
+        the launcher background into a solid white block. Size is kept inside
+        a modest safe area for circular/pill fluid-cloud masks.
+    -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.75,6.6L13.7,12 4.75,17.4v-3.6L8.4,12 4.75,10.2z" />
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13.8,15.05h6.2v2.65h-6.2z" />
+</vector>
