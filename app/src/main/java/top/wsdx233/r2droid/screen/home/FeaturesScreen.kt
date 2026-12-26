@@ -151,10 +151,23 @@ fun FeaturesScreen(
 
             FeatureCard(
                 title = "OpenCode Terminal",
-                description = "Launch OpenCode AI coding agent in the embedded terminal",
+                description = "Launch the OpenCode AI coding agent in the embedded terminal",
                 icon = Icons.Default.Code,
                 iconTint = Color(0xFF26A69A),
                 onClick = { TerminalLauncher.start(context, startupCommand = "opencode") }
+            )
+
+            FeatureCard(
+                title = "Install OpenCode",
+                description = "https://opencode.ai/install — runs: curl -fsSL https://opencode.ai/install | bash",
+                icon = Icons.Default.Terminal,
+                iconTint = Color(0xFF00897B),
+                onClick = {
+                    TerminalLauncher.start(
+                        context,
+                        startupCommand = "curl -fsSL https://opencode.ai/install | bash"
+                    )
+                }
             )
 
             FeatureCard(

@@ -317,6 +317,8 @@ dependencies {
     implementation(libs.openai.client)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.quickjs.kt)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     implementation(libs.kotlinx.serialization.json)
 
     implementation(platform(libs.editor.bom))

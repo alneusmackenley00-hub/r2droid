@@ -363,7 +363,8 @@ fun MainAppNavigation(
                 onNavigateToAbout = { currentScreen = AppScreen.About },
                 onNavigateToSettings = { currentScreen = AppScreen.Settings },
                 onNavigateToFeatures = { currentScreen = AppScreen.Features },
-                onNavigateToProotSetup = { currentScreen = AppScreen.ProotSetup }
+                onNavigateToProotSetup = { currentScreen = AppScreen.ProotSetup },
+                onNavigateToAiChat = { currentScreen = AppScreen.AiChat }
             )
         }
         AppScreen.About -> {
@@ -498,6 +499,15 @@ fun MainAppNavigation(
             }
             val aiViewModel: top.wsdx233.r2droid.feature.ai.AiViewModel = androidx.hilt.navigation.compose.hiltViewModel()
             var aiTab by rememberSaveable { mutableIntStateOf(0) }
+            // Ask Shizuku for shell access the first time the assistant is opened.
+            LaunchedEffect(Unit) {
+                if (
+                    top.wsdx233.r2droid.util.ShizukuShell.isShizukuAlive() &&
+                    !top.wsdx233.r2droid.util.ShizukuShell.hasShizukuPermission()
+                ) {
+                    top.wsdx233.r2droid.util.ShizukuShell.requestShizukuPermission()
+                }
+            }
             androidx.compose.material3.Scaffold(
                 topBar = {
                     androidx.compose.foundation.layout.Column {

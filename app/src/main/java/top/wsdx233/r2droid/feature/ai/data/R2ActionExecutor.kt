@@ -13,6 +13,7 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import top.wsdx233.r2droid.util.R2PipeManager
+import top.wsdx233.r2droid.util.ShizukuShell
 import java.io.File
 
 class R2ActionExecutor(private val cacheDir: File? = null) {
@@ -79,11 +80,28 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
             add(
                 definition(
                     name = SHIZUKU_ADB,
-                    description = "Execute a shell command via Shizuku (rish) or ADB shell on the device (requires user approval).",
+                    description = "Execute a shell command on the device through the best available channel (Shizuku uid 2000, then root, then rish, then adb). Requires user approval.",
                     properties = JSONObject()
                         .put("command", JSONObject().put("type", "string").put("description", "Shell command to execute."))
-                        .put("mode", JSONObject().put("type", "string").put("description", "Optional: 'shizuku' (default) or 'adb'.")),
+                        .put("mode", JSONObject().put("type", "string").put("description", "Optional hint: 'shizuku', 'root', 'rish', 'adb' or 'auto' (default).")),
                     required = "command"
+                )
+            )
+            add(
+                definition(
+                    name = SHIZUKU_STATUS,
+                    description = "Report which privileged channel is live (Shizuku, root, rish, adb) and whether the app may drive the phone.",
+                    properties = JSONObject()
+                )
+            )
+            add(
+                definition(
+                    name = GRANT_PERMISSION,
+                    description = "Grant a permission to a package with 'pm grant' through Shizuku or root. Requires user approval.",
+                    properties = JSONObject()
+                        .put("permission", JSONObject().put("type", "string").put("description", "Android permission, e.g. android.permission.WRITE_SECURE_SETTINGS."))
+                        .put("package", JSONObject().put("type", "string").put("description", "Target package; defaults to this app.")),
+                    required = "permission"
                 )
             )
             add(
@@ -129,6 +147,7 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
             return when (invocation) {
                 is Invocation.R2Command -> AiSettingsManager.requiresApproval(invocation.command)
                 is Invocation.ShizukuAdb -> true
+                is Invocation.GrantPermission -> true
                 else -> false
             }
         }
@@ -148,6 +167,9 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
                     is Invocation.ListStorage -> listStorage(invocation.path)
                     is Invocation.ReadStorage -> readStorage(invocation.path)
                     is Invocation.ShizukuAdb -> executeShizukuAdb(invocation.command, invocation.mode)
+                    is Invocation.ShizukuStatus -> ShizukuShell.statusReport()
+                    is Invocation.GrantPermission ->
+                        ShizukuShell.grant(invocation.packageName, invocation.permission).render()
                     is Invocation.McpCall -> executeMcpCall(invocation.url, invocation.method, invocation.paramsJson)
                     is Invocation.ReadSkill -> readSkill(invocation.name)
                 }
@@ -278,8 +300,16 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
                 }
                 SHIZUKU_ADB -> {
                     val cmd = json.requiredNonBlank("command")
-                    val mode = json.optionalNonBlank("mode") ?: "shizuku"
+                    val mode = json.optionalNonBlank("mode") ?: "auto"
                     Invocation.ShizukuAdb(cmd, mode)
+                }
+                SHIZUKU_STATUS -> Invocation.ShizukuStatus
+                GRANT_PERMISSION -> {
+                    val permission = json.requiredNonBlank("permission")
+                    val target = json.optionalNonBlank("package")
+                        ?: ShizukuShell.packageName
+                        ?: error("No package given and this app package is unknown.")
+                    Invocation.GrantPermission(target, permission)
                 }
                 MCP_CALL -> {
                     val url = json.requiredNonBlank("url")
@@ -296,13 +326,16 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
 
         private fun resolveStorageFile(rawPath: String): File {
             val file = File(rawPath).canonicalFile
-            val primary = File("/storage/emulated/0").canonicalPath
-            val sdcard = File("/sdcard").canonicalPath
+            // Full access was requested: the shell/root channel is what actually decides whether
+            // a read succeeds, so the guard only rejects obviously bogus relative paths.
+            val roots = listOf(
+                "/storage", "/sdcard", "/mnt", "/data", "/system", "/vendor", "/product",
+                "/odm", "/apex", "/proc", "/sys", "/dev", "/root", "/"
+            ).map { File(it).canonicalPath }
             val path = file.path
-            require(
-                path == primary || path.startsWith("$primary/") ||
-                    path == sdcard || path.startsWith("$sdcard/")
-            ) { "Access restricted to device storage (/storage/emulated/0 or /sdcard)." }
+            require(roots.any { root -> path == root || path.startsWith(root.trimEnd('/') + "/") }) {
+                "Refusing to touch an unexpected path: $path"
+            }
             return file
         }
 
@@ -329,17 +362,8 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
 
         private suspend fun executeShizukuAdb(command: String, mode: String): String = withContext(Dispatchers.IO) {
             withTimeout(JS_EXECUTION_TIMEOUT_MS) {
-                val cmdList = if (mode.equals("adb", ignoreCase = true)) {
-                    listOf("adb", "shell", command)
-                } else {
-                    listOf("rish", "-c", command)
-                }
-                val process = ProcessBuilder(cmdList)
-                    .redirectErrorStream(true)
-                    .start()
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                val exit = process.waitFor()
-                "exit=$exit\n$output".take(MAX_JS_OUTPUT_CHARS)
+                // ShizukuShell picks Shizuku -> root -> rish -> adb -> sandbox and reports the channel used.
+                ShizukuShell.exec(command).render()
             }
         }
 
@@ -389,6 +413,8 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
         data class ListStorage(val path: String) : Invocation
         data class ReadStorage(val path: String) : Invocation
         data class ShizukuAdb(val command: String, val mode: String) : Invocation
+        data object ShizukuStatus : Invocation
+        data class GrantPermission(val packageName: String, val permission: String) : Invocation
         data class McpCall(val url: String, val method: String, val paramsJson: String) : Invocation
         data class ReadSkill(val name: String?) : Invocation
     }
@@ -400,6 +426,8 @@ class R2ActionExecutor(private val cacheDir: File? = null) {
         const val LIST_STORAGE = "list_storage"
         const val READ_STORAGE = "read_storage"
         const val SHIZUKU_ADB = "shizuku_adb"
+        const val SHIZUKU_STATUS = "shizuku_status"
+        const val GRANT_PERMISSION = "grant_permission"
         const val MCP_CALL = "mcp_call"
         const val READ_SKILL = "read_skill"
         private const val STALE_TARGET = "The active radare2 session changed or disconnected."

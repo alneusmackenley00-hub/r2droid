@@ -19,6 +19,8 @@ class R2DroidApplication : Application() {
             .apply()
 
         SettingsManager.initialize(this)
+        // Shizuku shell bridge needs the application context for package lookups.
+        top.wsdx233.r2droid.util.ShizukuShell.attach(this)
 
         val processName = resolveCurrentProcessName()
         if (processName != null && processName != packageName) {

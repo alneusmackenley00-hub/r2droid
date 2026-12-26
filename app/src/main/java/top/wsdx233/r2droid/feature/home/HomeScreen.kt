@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Build
@@ -75,7 +76,8 @@ fun HomeScreen(
     onNavigateToAbout: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToFeatures: () -> Unit,
-    onNavigateToProotSetup: () -> Unit
+    onNavigateToProotSetup: () -> Unit,
+    onNavigateToAiChat: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf<SavedProject?>(null) }
@@ -175,6 +177,7 @@ fun HomeScreen(
                     onOpenExistingSession = onNavigateToProject,
                     onOpenFile = { filePickerLauncher.launch("*/*") },
                     onFeatures = viewModel::onFeaturesClicked,
+                    onAiChat = onNavigateToAiChat,
                     onSettings = viewModel::onSettingsClicked,
                     onAbout = viewModel::onAboutClicked
                 )
@@ -193,6 +196,7 @@ fun HomeScreen(
                 onOpenExistingSession = onNavigateToProject,
                 onOpenFile = { filePickerLauncher.launch("*/*") },
                 viewModel = viewModel,
+                onAiChat = onNavigateToAiChat,
                 onRestoreRequest = { viewModel.onRestoreProject(context, it) },
                 onDeleteRequest = { showDeleteDialog = it }
             )
@@ -209,6 +213,7 @@ private fun HomeLeftPane(
     onOpenExistingSession: () -> Unit,
     onOpenFile: () -> Unit,
     onFeatures: () -> Unit,
+    onAiChat: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit
 ) {
@@ -262,6 +267,18 @@ private fun HomeLeftPane(
             contentColor = Color(0xFF00695C),
             iconContainerColor = Color(0xFF009688).copy(alpha = 0.12f),
             iconColor = Color(0xFF009688)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        HomeActionButton(
+            title = "AI Assistant",
+            description = "Chat and drive this phone through Shizuku / ADB, MCP tools and skills",
+            icon = Icons.Default.Psychology,
+            onClick = onAiChat,
+            enabled = actionsEnabled,
+            containerColor = Color(0xFFEDE7F6),
+            contentColor = Color(0xFF4527A0),
+            iconContainerColor = Color(0xFF7E57C2).copy(alpha = 0.12f),
+            iconColor = Color(0xFF7E57C2)
         )
         Spacer(modifier = Modifier.weight(1f))
         Row(
@@ -332,6 +349,7 @@ private fun HomeCompactLayout(
     onOpenExistingSession: () -> Unit,
     onOpenFile: () -> Unit,
     viewModel: HomeViewModel,
+    onAiChat: () -> Unit,
     onRestoreRequest: (SavedProject) -> Unit,
     onDeleteRequest: (SavedProject) -> Unit
 ) {
@@ -399,6 +417,18 @@ private fun HomeCompactLayout(
                 iconColor = Color(0xFF009688)
             )
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        HomeActionButton(
+            title = "AI Assistant",
+            description = "Chat, run shell commands via Shizuku / ADB, call MCP tools",
+            icon = Icons.Default.Psychology,
+            onClick = onAiChat,
+            enabled = interactionEnabled,
+            containerColor = Color(0xFFEDE7F6),
+            contentColor = Color(0xFF4527A0),
+            iconContainerColor = Color(0xFF7E57C2).copy(alpha = 0.12f),
+            iconColor = Color(0xFF7E57C2)
+        )
         Spacer(modifier = Modifier.height(32.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

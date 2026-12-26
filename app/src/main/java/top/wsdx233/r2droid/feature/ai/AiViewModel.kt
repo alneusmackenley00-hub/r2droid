@@ -159,11 +159,11 @@ class AiViewModel @Inject constructor(
         val hasR2 = tools.any { it.name == R2ActionExecutor.R2_COMMAND }
         val modeNote = when {
             !hasR2 ->
-                "Standalone mode (no binary loaded). Available tools: list_storage, read_storage, shizuku_adb, run_js, mcp_call, and read_skill."
+                "Standalone mode (no binary loaded). You can still drive this phone. Tools: shizuku_status, shizuku_adb, grant_permission, list_storage, read_storage, run_js, mcp_call, read_skill. Call shizuku_status first to learn which shell channel is live (Shizuku uid 2000, root, rish or adb), then run device commands with shizuku_adb (user approval required)."
             state.executionMode == AiExecutionMode.Frida && tools.any { it.name == R2ActionExecutor.RUN_FRIDA } ->
-                "Active mode: Frida (r2frida connected). Prefer `run_frida` for runtime instrumentation and `r2_command` for session checks. Also available: list_storage, read_storage, shizuku_adb, mcp_call, read_skill."
+                "Active mode: Frida (r2frida connected). Prefer `run_frida` for runtime instrumentation and `r2_command` for session checks. Also available: shizuku_status, shizuku_adb, grant_permission, list_storage, read_storage, mcp_call, read_skill."
             else ->
-                "Active mode: Radare2. Use `r2_command` and `run_js` tools to inspect and analyze the binary. Also available: list_storage, read_storage, shizuku_adb, mcp_call, read_skill."
+                "Active mode: Radare2. Use `r2_command` and `run_js` tools to inspect and analyze the binary. Also available: shizuku_status, shizuku_adb, grant_permission, list_storage, read_storage, mcp_call, read_skill."
         }
         val mcpNote = AiSettingsManager.mcpServersFlow.value.filter { it.enabled }.takeIf { it.isNotEmpty() }?.let { servers ->
             "\n\nConfigured MCP servers (use mcp_call tool):\n" + servers.joinToString("\n") { "- ${it.name}: ${it.url}" }
