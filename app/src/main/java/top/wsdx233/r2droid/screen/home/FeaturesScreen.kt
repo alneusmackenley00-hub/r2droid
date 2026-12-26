@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FlutterDash
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -65,6 +66,7 @@ fun FeaturesScreen(
     onNavigateToR2Flutter: () -> Unit = {},
     onNavigateToPlugins: () -> Unit = {},
     onNavigateToAiChat: () -> Unit = {},
+    onNavigateToProotSetup: () -> Unit = {},
     onCustomStart: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -170,26 +172,14 @@ fun FeaturesScreen(
                 }
             )
 
-            // Ubuntu (proot) additions — the system terminal above is left untouched.
+            // Installs the Ubuntu (proot) rootfs downloaded from GitHub — same idea as the
+            // r2frida installer screen: one button, no terminal involved.
             FeatureCard(
-                title = "Ubuntu Terminal",
-                description = "bash + apt + curl inside the proot Ubuntu rootfs (install it once in Settings)",
-                icon = Icons.Default.Terminal,
+                title = "Install Ubuntu (proot)",
+                description = "Download the Ubuntu rootfs from GitHub (termux/proot-distro) and set up bash + apt",
+                icon = Icons.Default.SystemUpdate,
                 iconTint = Color(0xFFEF6C00),
-                onClick = { TerminalLauncher.startUbuntu(context) }
-            )
-
-            FeatureCard(
-                title = "Install OpenCode (Ubuntu)",
-                description = "Runs inside Ubuntu: curl -fsSL https://opencode.ai/install | bash",
-                icon = Icons.Default.Code,
-                iconTint = Color(0xFFEF6C00),
-                onClick = {
-                    TerminalLauncher.startUbuntu(
-                        context,
-                        startupCommand = "curl -fsSL https://opencode.ai/install | bash"
-                    )
-                }
+                onClick = onNavigateToProotSetup
             )
 
             FeatureCard(

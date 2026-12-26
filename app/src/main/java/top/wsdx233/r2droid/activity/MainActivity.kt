@@ -413,6 +413,7 @@ fun MainAppNavigation(
                 onNavigateToR2Frida = { currentScreen = AppScreen.R2Frida },
                 onNavigateToR2Flutter = { currentScreen = AppScreen.R2Flutter },
                 onNavigateToPlugins = { currentScreen = AppScreen.PluginManager },
+                onNavigateToProotSetup = { currentScreen = AppScreen.ProotSetup },
                 onNavigateToAiChat = { currentScreen = AppScreen.AiChat },
                 onCustomStart = { command ->
                     val rawArgs = command.trim().removePrefix("r2 ").removePrefix("r2").trim()

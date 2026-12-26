@@ -285,11 +285,9 @@ class TerminalActivity : ComponentActivity() {
     }
 
     private fun createTerminalSession(): TerminalSession {
-        val forceProot = intent.getBooleanExtra(TerminalLauncher.EXTRA_FORCE_PROOT, false)
         val launchSpec = R2Runtime.buildTerminalLaunch(
             this,
-            preferProot = terminalMode != SettingsManager.TERMINAL_LAUNCH_MODE_SYSTEM,
-            forceProot = forceProot
+            preferProot = terminalMode != SettingsManager.TERMINAL_LAUNCH_MODE_SYSTEM
         )
         return TerminalSession(
             launchSpec.executable,
