@@ -170,6 +170,28 @@ fun FeaturesScreen(
                 }
             )
 
+            // Ubuntu (proot) additions — the system terminal above is left untouched.
+            FeatureCard(
+                title = "Ubuntu Terminal",
+                description = "bash + apt + curl inside the proot Ubuntu rootfs (install it once in Settings)",
+                icon = Icons.Default.Terminal,
+                iconTint = Color(0xFFEF6C00),
+                onClick = { TerminalLauncher.startUbuntu(context) }
+            )
+
+            FeatureCard(
+                title = "Install OpenCode (Ubuntu)",
+                description = "Runs inside Ubuntu: curl -fsSL https://opencode.ai/install | bash",
+                icon = Icons.Default.Code,
+                iconTint = Color(0xFFEF6C00),
+                onClick = {
+                    TerminalLauncher.startUbuntu(
+                        context,
+                        startupCommand = "curl -fsSL https://opencode.ai/install | bash"
+                    )
+                }
+            )
+
             FeatureCard(
                 title = stringResource(R.string.feature_r2frida_title),
                 description = stringResource(R.string.feature_r2frida_desc),

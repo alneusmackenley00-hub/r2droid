@@ -42,9 +42,19 @@ class TerminalActivity : ComponentActivity() {
     private var ctrlButton: TextView? = null
     private var altButton: TextView? = null
 
+    private var terminalFontSizePx = DEFAULT_FONT_PX
+
     private val terminalViewClient = object : TerminalViewClient {
-        // 缩放比例
-        override fun onScale(scale: Float): Float = 1.0f
+        // Pinch to zoom: apply the delta to the current font size instead of ignoring it.
+        override fun onScale(scale: Float): Float {
+            val current = terminalFontSizePx
+            val target = (current * scale).toInt().coerceIn(MIN_FONT_PX, MAX_FONT_PX)
+            if (target != current) {
+                terminalFontSizePx = target
+                terminalView.setTextSize(target)
+            }
+            return 1.0f
+        }
 
         override fun onSingleTapUp(e: MotionEvent?) {
             // 获取焦点
@@ -257,7 +267,7 @@ class TerminalActivity : ComponentActivity() {
 
         // 设置背景为黑色，Termux 默认字体是浅色的
         terminalView.setBackgroundColor(Color.BLACK)
-        terminalView.setTextSize(40)
+        terminalView.setTextSize(terminalFontSizePx)
         // 保持屏幕常亮
         terminalView.keepScreenOn = true
         terminalView.setTerminalViewClient(terminalViewClient)
@@ -275,9 +285,11 @@ class TerminalActivity : ComponentActivity() {
     }
 
     private fun createTerminalSession(): TerminalSession {
+        val forceProot = intent.getBooleanExtra(TerminalLauncher.EXTRA_FORCE_PROOT, false)
         val launchSpec = R2Runtime.buildTerminalLaunch(
             this,
-            preferProot = terminalMode != SettingsManager.TERMINAL_LAUNCH_MODE_SYSTEM
+            preferProot = terminalMode != SettingsManager.TERMINAL_LAUNCH_MODE_SYSTEM,
+            forceProot = forceProot
         )
         return TerminalSession(
             launchSpec.executable,
@@ -417,6 +429,10 @@ class TerminalActivity : ComponentActivity() {
     )
 
     companion object {
+        private const val DEFAULT_FONT_PX = 40
+        private const val MIN_FONT_PX = 14
+        private const val MAX_FONT_PX = 96
+
         internal fun applyExtraKeyModifiers(sequence: String, ctrl: Boolean, alt: Boolean): String {
             if (!ctrl && !alt) return sequence
             // CSI sequences like ESC [ A or ESC [ 5 ~
