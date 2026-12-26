@@ -22,7 +22,7 @@ internal object AiRequestWire {
         val callIds = mutableSetOf<String>()
         for (message in messages) {
             when (message.role) {
-                ChatRole.User -> history.put(message("user", message.content))
+                ChatRole.User -> history.put(userMessage(message, responses))
                 ChatRole.System -> history.put(message("system", message.content))
                 ChatRole.ExecutionResult -> Unit // Legacy display data, not a user message.
                 ChatRole.Assistant -> {
@@ -97,6 +97,26 @@ internal object AiRequestWire {
         calls.forEach { call ->
             history.put(JSONObject().put("type", "function_call_output").put("call_id", call.id).put("output", call.output))
         }
+    }
+
+    private fun userMessage(msg: ChatMessage, responses: Boolean): JSONObject {
+        if (msg.imageDataUrls.isEmpty()) return message("user", msg.content)
+        val parts = JSONArray()
+        if (msg.content.isNotBlank()) {
+            parts.put(
+                JSONObject()
+                    .put("type", if (responses) "input_text" else "text")
+                    .put("text", msg.content)
+            )
+        }
+        msg.imageDataUrls.forEach { url ->
+            if (responses) {
+                parts.put(JSONObject().put("type", "input_image").put("image_url", url))
+            } else {
+                parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", url)))
+            }
+        }
+        return JSONObject().put("role", "user").put("content", parts)
     }
 
     private fun message(role: String, content: String) = JSONObject().put("role", role).put("content", content)

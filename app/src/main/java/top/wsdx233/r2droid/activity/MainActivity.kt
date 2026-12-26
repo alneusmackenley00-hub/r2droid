@@ -497,30 +497,50 @@ fun MainAppNavigation(
                 currentScreen = AppScreen.Features
             }
             val aiViewModel: top.wsdx233.r2droid.feature.ai.AiViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            var aiTab by rememberSaveable { mutableIntStateOf(0) }
             androidx.compose.material3.Scaffold(
                 topBar = {
-                    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-                    androidx.compose.material3.TopAppBar(
-                        title = { Text("AI Assistant") },
-                        navigationIcon = {
-                            androidx.compose.material3.IconButton(onClick = { currentScreen = AppScreen.Features }) {
-                                androidx.compose.material3.Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = null
+                    androidx.compose.foundation.layout.Column {
+                        @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+                        androidx.compose.material3.TopAppBar(
+                            title = { Text("AI Assistant") },
+                            navigationIcon = {
+                                androidx.compose.material3.IconButton(onClick = { currentScreen = AppScreen.Features }) {
+                                    androidx.compose.material3.Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = null
+                                    )
+                                }
+                            }
+                        )
+                        // Standalone configuration lives here so Providers/MCP/Skills/Prompts
+                        // are reachable without opening a binary and starting r2.
+                        androidx.compose.material3.TabRow(selectedTabIndex = aiTab) {
+                            listOf("Chat", "Providers", "Prompts").forEachIndexed { index, label ->
+                                androidx.compose.material3.Tab(
+                                    selected = aiTab == index,
+                                    onClick = { aiTab = index },
+                                    text = { Text(label) }
                                 )
                             }
                         }
-                    )
+                    }
                 }
             ) { innerPadding ->
                 androidx.compose.foundation.layout.Box(
                     modifier = androidx.compose.ui.Modifier.padding(innerPadding)
                 ) {
-                    top.wsdx233.r2droid.feature.ai.ui.AiChatScreen(
-                        viewModel = aiViewModel,
-                        onNavigateToDetail = { _, _ -> },
-                        onShowXrefs = { _ -> }
-                    )
+                    when (aiTab) {
+                        0 -> top.wsdx233.r2droid.feature.ai.ui.AiChatScreen(
+                            viewModel = aiViewModel,
+                            onNavigateToDetail = { _, _ -> },
+                            onShowXrefs = { _ -> }
+                        )
+                        1 -> top.wsdx233.r2droid.feature.ai.ui.AiProviderSettingsScreen(
+                            viewModel = aiViewModel
+                        )
+                        else -> top.wsdx233.r2droid.feature.ai.ui.AiPromptsScreen()
+                    }
                 }
             }
         }

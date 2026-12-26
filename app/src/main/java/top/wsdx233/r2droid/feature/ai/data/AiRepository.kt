@@ -51,6 +51,8 @@ class AiRepository @Inject constructor() {
         tools: List<AiToolDefinition>,
         reservedCallIds: Set<String> = emptySet()
     ): Flow<AiTurnEvent> = flow {
+        val keys = provider.effectiveApiKeys().ifEmpty { listOf(provider.apiKey.trim()) }
+        var keyIndex = 0
         var currentTools = tools
         var includeReasoning = true
         var includeSummary = true
@@ -58,6 +60,7 @@ class AiRepository @Inject constructor() {
             try {
                 streamOnce(
                     provider = provider,
+                    apiKey = keys[keyIndex],
                     messages = messages,
                     modelName = modelName,
                     systemPrompt = systemPrompt,
@@ -71,6 +74,8 @@ class AiRepository @Inject constructor() {
             } catch (error: AiHttpException) {
                 // Only a rejected HTTP request reaches this branch; a 2xx stream is never retried.
                 when {
+                    keyIndex + 1 < keys.size && (error.code in setOf(401, 403, 429) || error.code >= 500) ->
+                        keyIndex++
                     includeSummary && provider.useResponsesApi && thinkingLevel != ThinkingLevel.None && error.reasoningSummaryUnsupported() ->
                         includeSummary = false
                     includeReasoning && thinkingLevel != ThinkingLevel.None && error.reasoningUnsupported() -> {
@@ -87,6 +92,7 @@ class AiRepository @Inject constructor() {
 
     private suspend fun streamOnce(
         provider: AiProvider,
+        apiKey: String = provider.apiKey.trim(),
         messages: List<ChatMessage>,
         modelName: String,
         systemPrompt: String,
@@ -109,7 +115,7 @@ class AiRepository @Inject constructor() {
             includeReasoningSummary = includeReasoningSummary
         )
         val request = Request.Builder().url(provider.baseUrl.trimEnd('/') + endpoint)
-            .header("Authorization", "Bearer ${provider.apiKey.trim()}")
+            .header("Authorization", "Bearer ${apiKey.trim()}")
             .header("Accept", "text/event-stream")
             .post(payload.body.toRequestBody(JSON_MEDIA_TYPE))
             .build()

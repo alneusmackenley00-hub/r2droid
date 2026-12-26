@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Terminal
@@ -1092,6 +1093,33 @@ fun SettingsScreen(
                     icon = Icons.Default.DarkMode,
                     onClick = { showDarkModeDialog = true }
                 )
+            }
+
+            item {
+                // Density is applied globally in MainActivity through LocalDensity.
+                val storedScale by SettingsManager.uiDensityScaleFlow.collectAsState()
+                var sliderValue by remember(storedScale) { mutableStateOf(storedScale) }
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.OpenInFull, contentDescription = null)
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("UI Scale / DPI", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "Layout at ${(sliderValue * 100).toInt()}% (0.75x - 1.25x, default 90%)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        onValueChangeFinished = { SettingsManager.uiDensityScale = sliderValue },
+                        valueRange = 0.75f..1.25f,
+                        steps = 9
+                    )
+                }
             }
 
             item {

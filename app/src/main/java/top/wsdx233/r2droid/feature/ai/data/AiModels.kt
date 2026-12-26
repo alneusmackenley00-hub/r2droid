@@ -13,7 +13,10 @@ data class AiProvider(
     val useResponsesApi: Boolean = false,
     val apiKeys: List<String> = emptyList(),
     val apiType: String = "openai"
-)
+) {
+    fun effectiveApiKeys(): List<String> =
+        (listOf(apiKey) + apiKeys).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+}
 
 @Serializable
 data class McpServerConfig(

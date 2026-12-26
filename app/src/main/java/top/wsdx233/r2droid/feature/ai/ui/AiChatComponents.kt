@@ -1,5 +1,11 @@
 package top.wsdx233.r2droid.feature.ai.ui
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -135,6 +141,25 @@ internal data class AiSemanticColors(
 )
 
 @Composable
+internal fun Base64ImagePreview(dataUrl: String, modifier: Modifier = Modifier) {
+    val bitmap = remember(dataUrl) {
+        runCatching {
+            val base64 = dataUrl.substringAfter("base64,", dataUrl)
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
 internal fun rememberAiSemanticColors(): AiSemanticColors {
     val dark = LocalDarkTheme.current
     return remember(dark) {
@@ -243,17 +268,36 @@ internal fun MessageBubble(
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 24.dp),
                     modifier = Modifier.widthIn(max = maxWidth * 0.84f)
                 ) {
-                    SelectionContainer {
-                        Text(
-                            text = message.content,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 16.sp,
-                                lineHeight = 24.sp,
-                                letterSpacing = 0.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+                        if (message.imageDataUrls.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(bottom = if (message.content.isNotBlank()) 8.dp else 0.dp)
+                            ) {
+                                message.imageDataUrls.forEach { dataUrl ->
+                                    Base64ImagePreview(
+                                        dataUrl = dataUrl,
+                                        modifier = Modifier
+                                            .size(120.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                }
+                            }
+                        }
+                        if (message.content.isNotBlank()) {
+                            SelectionContainer {
+                                Text(
+                                    text = message.content,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 16.sp,
+                                        lineHeight = 24.sp,
+                                        letterSpacing = 0.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
             }

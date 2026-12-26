@@ -31,7 +31,7 @@ import java.util.UUID
 import javax.inject.Inject
 
 sealed interface AiEvent {
-    data class SendMessage(val text: String) : AiEvent
+    data class SendMessage(val text: String, val images: List<String> = emptyList()) : AiEvent
     data class EditMessage(val messageId: String, val newText: String) : AiEvent
     data class RegenerateFrom(val messageId: String) : AiEvent
     data class DeleteMessage(val messageId: String) : AiEvent
@@ -114,7 +114,7 @@ class AiViewModel @Inject constructor(
 
     fun onEvent(event: AiEvent) {
         when (event) {
-            is AiEvent.SendMessage -> sendMessage(event.text)
+            is AiEvent.SendMessage -> sendMessage(event.text, event.images)
             is AiEvent.EditMessage -> editAndResend(event.messageId, event.newText)
             is AiEvent.RegenerateFrom -> regenerateFrom(event.messageId)
             is AiEvent.DeleteMessage -> deleteMessage(event.messageId)
@@ -135,10 +135,10 @@ class AiViewModel @Inject constructor(
         }
     }
 
-    private fun sendMessage(text: String) {
-        if (text.isBlank() || _uiState.value.isGenerating) return
+    private fun sendMessage(text: String, images: List<String> = emptyList()) {
+        if ((text.isBlank() && images.isEmpty()) || _uiState.value.isGenerating) return
         loadingChat?.cancel()
-        val message = ChatMessage(role = ChatRole.User, content = text)
+        val message = ChatMessage(role = ChatRole.User, content = text, imageDataUrls = images)
         _uiState.update { it.copy(currentChatId = it.currentChatId ?: UUID.randomUUID().toString(),
             messages = it.messages + message, error = null) }
         saveCurrentChat()
@@ -155,15 +155,23 @@ class AiViewModel @Inject constructor(
         }
         val bound = executor.capture(state.executionMode)
         target = bound
-        val tools = bound?.definitions.orEmpty()
+        val tools = bound.definitions
+        val hasR2 = tools.any { it.name == R2ActionExecutor.R2_COMMAND }
         val modeNote = when {
-            bound == null -> "No active radare2 session is connected; answer in text."
+            !hasR2 ->
+                "Standalone mode (no binary loaded). Available tools: list_storage, read_storage, shizuku_adb, run_js, mcp_call, and read_skill."
             state.executionMode == AiExecutionMode.Frida && tools.any { it.name == R2ActionExecutor.RUN_FRIDA } ->
-                "Active mode: Frida (r2frida connected). Prefer `run_frida` for runtime instrumentation and `r2_command` for session checks."
+                "Active mode: Frida (r2frida connected). Prefer `run_frida` for runtime instrumentation and `r2_command` for session checks. Also available: list_storage, read_storage, shizuku_adb, mcp_call, read_skill."
             else ->
-                "Active mode: Radare2. Use `r2_command` and `run_js` tools to inspect and analyze the binary."
+                "Active mode: Radare2. Use `r2_command` and `run_js` tools to inspect and analyze the binary. Also available: list_storage, read_storage, shizuku_adb, mcp_call, read_skill."
         }
-        val prompt = "${state.systemPrompt}\n\n$modeNote"
+        val mcpNote = AiSettingsManager.mcpServersFlow.value.filter { it.enabled }.takeIf { it.isNotEmpty() }?.let { servers ->
+            "\n\nConfigured MCP servers (use mcp_call tool):\n" + servers.joinToString("\n") { "- ${it.name}: ${it.url}" }
+        }.orEmpty()
+        val skillsNote = AiSettingsManager.skillsFlow.value.takeIf { it.isNotEmpty() }?.let { skills ->
+            "\n\nActive AI Skills:\n" + skills.joinToString("\n\n") { "### Skill: ${it.name}\n${it.description}\n${it.instructions}" }
+        }.orEmpty()
+        val prompt = "${state.systemPrompt}\n\n$modeNote$mcpNote$skillsNote"
         _uiState.update { it.copy(isGenerating = true, error = null) }
         generation = viewModelScope.launch(start = CoroutineStart.LAZY) {
             val owner = currentCoroutineContext().job

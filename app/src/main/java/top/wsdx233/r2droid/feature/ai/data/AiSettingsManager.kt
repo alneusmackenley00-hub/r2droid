@@ -17,6 +17,8 @@ object AiSettingsManager {
     private const val KEY_DANGEROUS_COMMANDS = "dangerous_commands"
     private const val KEY_PROMPT_INSTR_EXPLAIN = "prompt_instr_explain"
     private const val KEY_PROMPT_DISASM_POLISH = "prompt_disasm_polish"
+    private const val KEY_MCP_SERVERS = "mcp_servers"
+    private const val KEY_AI_SKILLS = "ai_skills"
 
     private lateinit var prefs: SharedPreferences
     private lateinit var chatHistoryStore: AiChatHistoryStore
@@ -31,12 +33,20 @@ object AiSettingsManager {
     private val _systemPromptFlow = MutableStateFlow(DEFAULT_SYSTEM_PROMPT)
     val systemPromptFlow = _systemPromptFlow.asStateFlow()
 
+    private val _mcpServersFlow = MutableStateFlow<List<McpServerConfig>>(emptyList())
+    val mcpServersFlow = _mcpServersFlow.asStateFlow()
+
+    private val _skillsFlow = MutableStateFlow<List<AiSkill>>(emptyList())
+    val skillsFlow = _skillsFlow.asStateFlow()
+
     @Synchronized
     fun initialize(context: Context, loadSessionsImmediately: Boolean = true) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         chatHistoryStore = AiChatHistoryStore(context)
         _configFlow.value = loadConfig()
         _systemPromptFlow.value = prefs.getString(KEY_SYSTEM_PROMPT, null) ?: DEFAULT_SYSTEM_PROMPT
+        _mcpServersFlow.value = loadMcpServers()
+        _skillsFlow.value = loadSkills()
         if (loadSessionsImmediately) {
             _sessionsFlow.value = loadSessions()
         }
@@ -237,6 +247,60 @@ object AiSettingsManager {
                 trimmed == pattern
             }
         }
+    }
+
+    // endregion
+
+    // region MCP Servers & Skills
+
+    private fun loadMcpServers(): List<McpServerConfig> {
+        val raw = prefs.getString(KEY_MCP_SERVERS, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<McpServerConfig>>(raw) }.getOrDefault(emptyList())
+    }
+
+    @Synchronized
+    fun saveMcpServers(servers: List<McpServerConfig>) {
+        if (!::prefs.isInitialized) return
+        prefs.edit { putString(KEY_MCP_SERVERS, json.encodeToString(servers)) }
+        _mcpServersFlow.value = servers
+    }
+
+    fun addMcpServer(name: String, url: String) {
+        val trimmedName = name.trim()
+        val trimmedUrl = url.trim()
+        if (trimmedName.isBlank() || trimmedUrl.isBlank()) return
+        saveMcpServers(_mcpServersFlow.value + McpServerConfig(name = trimmedName, url = trimmedUrl))
+    }
+
+    fun toggleMcpServer(id: String, enabled: Boolean) {
+        saveMcpServers(_mcpServersFlow.value.map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    fun deleteMcpServer(id: String) {
+        saveMcpServers(_mcpServersFlow.value.filterNot { it.id == id })
+    }
+
+    private fun loadSkills(): List<AiSkill> {
+        val raw = prefs.getString(KEY_AI_SKILLS, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<AiSkill>>(raw) }.getOrDefault(emptyList())
+    }
+
+    @Synchronized
+    fun saveSkills(skills: List<AiSkill>) {
+        if (!::prefs.isInitialized) return
+        prefs.edit { putString(KEY_AI_SKILLS, json.encodeToString(skills)) }
+        _skillsFlow.value = skills
+    }
+
+    fun addSkill(name: String, description: String, instructions: String) {
+        val n = name.trim()
+        val i = instructions.trim()
+        if (n.isBlank() || i.isBlank()) return
+        saveSkills(_skillsFlow.value.filterNot { it.name == n } + AiSkill(n, description.trim(), i))
+    }
+
+    fun deleteSkill(name: String) {
+        saveSkills(_skillsFlow.value.filterNot { it.name == name })
     }
 
     // endregion

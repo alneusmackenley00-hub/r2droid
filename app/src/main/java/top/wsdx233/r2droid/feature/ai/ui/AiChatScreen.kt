@@ -3,9 +3,17 @@ package top.wsdx233.r2droid.feature.ai.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import android.view.WindowManager.LayoutParams
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateListOf
+import java.io.ByteArrayOutputStream
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -239,6 +247,19 @@ fun AiChatScreen(
     var deletingSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var overlayHeight by remember { mutableStateOf(136.dp) }
     var feedScrolled by remember(viewport) { mutableStateOf(false) }
+    val attachedImages = remember(chatId) { mutableStateListOf<String>() }
+    val scope = rememberCoroutineScope()
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val encoded = uris.take(4).mapNotNull { uri -> encodeUriToDataUrl(context, uri) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                attachedImages.addAll(encoded.take((4 - attachedImages.size).coerceAtLeast(0)))
+            }
+        }
+    }
 
     LaunchedEffect(viewModel, currentSessionId) {
         if (currentSessionId != memory.modeSessionId) {
@@ -437,13 +458,21 @@ fun AiChatScreen(
                                 }
                             } else null,
                             onSend = {
-                                if (inputText.isNotBlank() && !uiState.isGenerating) {
+                                if ((inputText.isNotBlank() || attachedImages.isNotEmpty()) && !uiState.isGenerating) {
                                     viewport.followTail.value = true
+                                    val textToSend = inputText.trim()
+                                    val imagesToSend = attachedImages.toList()
                                     drafts.remove(chatId)
-                                    viewModel.onEvent(AiEvent.SendMessage(inputText.trim()))
+                                    attachedImages.clear()
+                                    viewModel.onEvent(AiEvent.SendMessage(textToSend, imagesToSend))
                                 }
                             },
-                            onStop = { viewModel.onEvent(AiEvent.StopGeneration) }
+                            onStop = { viewModel.onEvent(AiEvent.StopGeneration) },
+                            attachedImages = attachedImages,
+                            onPickImage = { imagePicker.launch("image/*") },
+                            onRemoveImage = { index ->
+                                if (index in attachedImages.indices) attachedImages.removeAt(index)
+                            }
                         )
                     }
                 }
@@ -1178,4 +1207,28 @@ private fun WawFilledTextField(
             }
         )
     }
+}
+
+private fun encodeUriToDataUrl(context: Context, uri: Uri): String? {
+    return runCatching {
+        val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+        val maxDim = 1024
+        val scaled = if (decoded.width > maxDim || decoded.height > maxDim) {
+            val ratio = minOf(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height)
+            Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                (decoded.height * ratio).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            decoded
+        }
+        val out = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        if (scaled !== decoded) scaled.recycle()
+        decoded.recycle()
+        "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }.getOrNull()
 }
