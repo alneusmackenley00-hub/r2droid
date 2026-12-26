@@ -88,8 +88,8 @@ object R2Runtime {
         return buildTerminalLaunch(context, preferProot = useProot)
     }
 
-    fun buildTerminalLaunch(context: Context, preferProot: Boolean): TerminalLaunchSpec {
-        val useProot = preferProot && SettingsManager.useProotMode
+    fun buildTerminalLaunch(context: Context, preferProot: Boolean, forceProot: Boolean = false): TerminalLaunchSpec {
+        val useProot = preferProot && (forceProot || SettingsManager.useProotMode)
         if (useProot && SettingsManager.prootBuildMode == "custom") {
             return buildCustomTerminalLaunch(context)
         }
@@ -102,7 +102,7 @@ object R2Runtime {
                 environment = spec.environment.entries.map { (key, value) -> "$key=$value" }.toTypedArray()
             )
         }
-        if (useProot && AppVariant.forceProotMode) {
+        if (useProot && (forceProot || AppVariant.forceProotMode)) {
             return buildProotSetupHintTerminalLaunch(context)
         }
 

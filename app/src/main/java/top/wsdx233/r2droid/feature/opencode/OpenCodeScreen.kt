@@ -57,8 +57,10 @@ fun OpenCodeScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by OpenCodeInstaller.state.collectAsState()
     var installed by remember { mutableStateOf(OpenCodeInstaller.isInstalled(context)) }
+    var ubuntuReady by remember { mutableStateOf(OpenCodeInstaller.isUbuntuReady(context)) }
 
     LaunchedEffect(state.status) {
+        ubuntuReady = OpenCodeInstaller.isUbuntuReady(context)
         if (state.status == OpenCodeInstallState.Status.DONE) {
             installed = OpenCodeInstaller.isInstalled(context)
         }
@@ -105,9 +107,9 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                     Text("What is OpenCode?", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "OpenCode is an AI coding agent that runs as a full terminal interface. " +
-                            "This downloads the official static arm64 build from GitHub and installs " +
-                            "it into the app, so it starts without a package manager.",
+                        "OpenCode is an AI coding agent with its own full-screen terminal UI. " +
+                            "It installs inside the Ubuntu rootfs (its binaries need the musl loader, " +
+                            "which Android does not provide), then Launch drops you straight into it.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -178,14 +180,20 @@ fun OpenCodeScreen(onBack: () -> Unit) {
                 OpenCodeInstallState.Status.IDLE -> Unit
             }
 
+            if (!ubuntuReady) {
+                Text(
+                    text = "Ubuntu (proot) is not installed yet. Install it first from Features > Install Ubuntu.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
             if (installed) {
                 Button(
-                    onClick = {
-                        TerminalLauncher.start(
-                            context,
-                            startupCommand = OpenCodeInstaller.launchCommand(context)
-                        )
-                    },
+                    onClick = { OpenCodeInstaller.launch(context) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -204,7 +212,8 @@ fun OpenCodeScreen(onBack: () -> Unit) {
             } else {
                 Button(
                     onClick = { scope.launch { OpenCodeInstaller.install(context) } },
-                    enabled = state.status != OpenCodeInstallState.Status.DOWNLOADING &&
+                    enabled = ubuntuReady &&
+                        state.status != OpenCodeInstallState.Status.DOWNLOADING &&
                         state.status != OpenCodeInstallState.Status.FETCHING &&
                         state.status != OpenCodeInstallState.Status.EXTRACTING,
                     modifier = Modifier
@@ -219,20 +228,10 @@ fun OpenCodeScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "⇄ Source: GitHub (International) — sst/opencode releases",
+                text = "⇄ Source: GitHub (International) — opencode.ai installer, inside Ubuntu",
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Default),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            if (installed) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = OpenCodeInstaller.getBinary(context).absolutePath,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
 
             Spacer(Modifier.height(32.dp))
         }

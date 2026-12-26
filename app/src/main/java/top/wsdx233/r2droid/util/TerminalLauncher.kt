@@ -8,6 +8,7 @@ import top.wsdx233.r2droid.core.data.prefs.SettingsManager
 object TerminalLauncher {
     const val EXTRA_TERMINAL_MODE = "terminal_mode"
     const val EXTRA_STARTUP_COMMAND = "startup_command"
+    const val EXTRA_FORCE_PROOT = "force_proot"
 
     fun buildIntent(
         context: Context,
@@ -28,5 +29,16 @@ object TerminalLauncher {
         startupCommand: String? = null
     ) {
         context.startActivity(buildIntent(context, mode, startupCommand))
+    }
+
+    /** Runs a command inside the Ubuntu (proot) rootfs — used by the OpenCode launcher. */
+    fun startInUbuntu(context: Context, startupCommand: String? = null) {
+        context.startActivity(
+            buildIntent(
+                context,
+                mode = SettingsManager.TERMINAL_LAUNCH_MODE_PROOT,
+                startupCommand = startupCommand
+            ).putExtra(EXTRA_FORCE_PROOT, true)
+        )
     }
 }
